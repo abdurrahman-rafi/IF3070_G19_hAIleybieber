@@ -1,0 +1,3 @@
+"""
+Uji kelas Naive Bayes.
+"""
