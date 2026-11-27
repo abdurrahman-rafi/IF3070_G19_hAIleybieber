@@ -15,6 +15,8 @@
 # [16] M. L. Khodra, "Logistic Regression: Stochastic Gradient Ascent," 2021.
 # [26] GeeksforGeeks, "Logistic Regression in Machine Learning."
 
+import json
+
 import numpy as np
 
 
@@ -37,7 +39,7 @@ class LogisticRegression: #as per saran dari spek tubes we bikin kelas, and as u
         if not 0 <= l1_ratio <= 1:
             raise ValueError('l1_ratio harus di antara 0 dan 1.') #Error handling kalau l1_rationya ga sesuai
         self.penalty = penalty #jenis penaltynya, None berarti ga pake penalty, l1 -> Lasso, l2 -> Ridge, elasticnet -> gabungan Lasso dan Ridge
-        self.alpha = alpha #seberapa ngaruh penaltynya ke loss function, kalau 0 berarti ga ada pengaruhnya, kalau 1 berarti pengaruhnya maks
+        self.alpha = alpha #kekuatan/seberapa ngaruh penalty, 0 berarti nggak ada penalty, makin besar makin keras dendanya
         self.l1_ratio = l1_ratio #pengaruh l1 vs l2, kalau 0 berarti cuma l2, kalau 1 berarti cuma l1, kalau 1/2 berarti pengaruhnya sama
 
     def fit(self, X, y):
@@ -99,7 +101,7 @@ class LogisticRegression: #as per saran dari spek tubes we bikin kelas, and as u
 
     def _loss(self, X, y):
         p = np.clip(sigmoid(X @ self.coef_ + self.intercept_), 1e-15, 1 - 1e-15) #itung probabilitas tebakan model semua situs pake sigmoid, terus dibatesin biar ga sampe 0 atau 1 banget (biar ga error pas log) (log(0) error brok)
-        return float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p)) + self._penalty_value()) #itung lossnya pake binary cross-entropy loss function, which is -1/N * sum(y*log(p) + (1-y)*log(1-p)) biar tau seberapa jauh tebakan model sama label aslinya :)
+        return float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p)) + self._penalty_value()) #itung lossnya pake binary cross-entropy loss function + nilai penalty, which is -1/N * sum(y*log(p) + (1-y)*log(1-p)) + penalty biar tau seberapa jauh tebakan model sama label aslinya, sekaligus ngasih denda kalau bobotnya kegedean :)
     #Jadi kaya misal label aslinya 1, tapi tebakan modelnya 0.0001, maka lossnya bakal gede banget, tapi kalau tebakan modelnya 0.9999, lossnya bakal kecil banget. Jadi lossnya bakal kecil kalau tebakan modelnya mendekati label aslinya, dan lossnya bakal gede kalau tebakan modelnya jauh dari label aslinya.
     #kan yg dimaksimalin itu log-likelihood klo dari materi, disini log-loss itu negatifnya jd maksimalin likelihood = minimalin lossnya, hoho gradient descent hoho
     #karena ada penalty jadinya log-loss + nilai penaltynya
@@ -110,6 +112,32 @@ class LogisticRegression: #as per saran dari spek tubes we bikin kelas, and as u
 
     def predict(self, X, threshold=0.5): #nebak label 0/1 buat ngitung akurasi yesh
         return (self.predict_proba(X)[:, 1] >= threshold).astype(int)
+
+    def get_params(self):
+        return {'learning_rate': self.learning_rate, 'max_iter': self.max_iter, 'tol': self.tol,
+                'fit_intercept': self.fit_intercept, 'batch_size': self.batch_size,
+                'random_state': self.random_state, 'penalty': self.penalty,
+                'alpha': self.alpha, 'l1_ratio': self.l1_ratio} #buat ambil parameter aja jadi 1 'dictionary' gitu
+
+    def save(self, path):
+        if not hasattr(self, 'coef_'):
+            raise RuntimeError('Model belum di-fit, jadi belum ada yang bisa disimpan.') #Error handling kalau modelnya belum di-fit, jadi ga ada bobot sama biasnya buat disimpen
+        np.savez(path,
+                 params=json.dumps(self.get_params()),
+                 coef=self.coef_,
+                 intercept=self.intercept_,
+                 loss_history=np.asarray(self.loss_history_),
+                 n_iter=self.n_iter_) #buat nyimpen model ke file .npz, params disimpen dalam bentuk json string, coef, intercept, loss_history, n_iter disimpen dalam bentuk array numpy
+
+    @classmethod #dipanggil dari class langsung (LogisticRegression.load(path)) bukan dari instance (model.load(path)) soalnya pas load belum punya objek modelnya
+    def load(cls, path):
+        data = np.load(path, allow_pickle=False)
+        model = cls(**json.loads(str(data['params']))) #contoh: teks JSON -> 'dictionary' -> dibongkar pake ** jadi argumen, terus bikin model baru pake setelan sama
+        model.coef_ = data['coef']
+        model.intercept_ = float(data['intercept'])
+        model.loss_history_ = data['loss_history'].tolist()
+        model.n_iter_ = int(data['n_iter'])
+        return model #buat load model dari file .npz, params dibaca dari json string, coef, intercept, loss_history, n_iter dibaca dari array numpy
 
     @staticmethod
     def _check_X(X): #ngerapihin data
