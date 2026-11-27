@@ -24,13 +24,21 @@ def sigmoid(z):
 #This one kenapa dibatasin nilainya dari -500 ampe 500? karna kalau znya kebesaran kadang suka terlalu besar buat laptop me jadi dibatesin aja wong -500 sama +500 juga tetep sama-sama mendekati 0 dan 1 kek misal -1000 ato +1000
 
 class LogisticRegression: #as per saran dari spek tubes we bikin kelas, and as usual pake __init__
-    def __init__(self, learning_rate=0.1, max_iter=1000, tol=1e-6, fit_intercept=True, batch_size=None, random_state=42): #nilai default yess
+    def __init__(self, learning_rate=0.1, max_iter=1000, tol=1e-6, fit_intercept=True, batch_size=None, random_state=42,
+                 penalty=None, alpha=0.0, l1_ratio=0.5): #nilai default yess
         self.learning_rate = learning_rate #berapa besar perubahan bobotnya ntar
         self.max_iter = max_iter #max epoch bobotnya diupdate
         self.tol = tol #tolerance, kalau perubahannya udah kecil banget, stop ajaa trainingnya
         self.fit_intercept = fit_intercept #pake bias b atau ngga, kenapa harus ada? sebenernya ada kasus dia ga butuh which is kalau kolomnya dah ada angka 1 semua tp kek sklearn juga pake so kita pake juga for comparison purposes yess
         self.batch_size = batch_size #berapa banyak data yang dipake buat update bobotnya, kalau None pake semua data (batch GD), 1 berarti SGD (stochastic), angka lain berarti mini-batch GD (mini-batch gradient descent)
         self.random_state = random_state #buat ngeset seed random biar hasilnya bisa direproduksi as per spek juga
+        if penalty not in (None, 'l1', 'l2', 'elasticnet'):
+            raise ValueError("penalty harus None, 'l1', 'l2', atau 'elasticnet'.") #Error handling kalau penaltynya ga sesuai
+        if not 0 <= l1_ratio <= 1:
+            raise ValueError('l1_ratio harus di antara 0 dan 1.') #Error handling kalau l1_rationya ga sesuai
+        self.penalty = penalty #jenis penaltynya, None berarti ga pake penalty, l1 -> Lasso, l2 -> Ridge, elasticnet -> gabungan Lasso dan Ridge
+        self.alpha = alpha #seberapa ngaruh penaltynya ke loss function, kalau 0 berarti ga ada pengaruhnya, kalau 1 berarti pengaruhnya maks
+        self.l1_ratio = l1_ratio #pengaruh l1 vs l2, kalau 0 berarti cuma l2, kalau 1 berarti cuma l1, kalau 1/2 berarti pengaruhnya sama
 
     def fit(self, X, y):
         X = self._check_X(X) #nyeragamin data/fitur jadi array numpy 2D
@@ -68,18 +76,33 @@ class LogisticRegression: #as per saran dari spek tubes we bikin kelas, and as u
         if self.fit_intercept: #kalau fit_intercept true, update biasnya juga
             self.intercept_ -= self.learning_rate * grad_b #update bias sama kek bobot sih
 
+    def _reg_strength(self):
+        if self.penalty is None or self.alpha == 0:
+            return 0.0, 0.0 #kalau ga pake penalty, 'jatah' l1 sama l2 2-2nya 0
+        r = {'l1': 1.0, 'l2': 0.0, 'elasticnet': self.l1_ratio}[self.penalty] #kalau penalty l1, berarti l1_ratio 1, kalau penalty l2, berarti l1_ratio 0, kalau penalty elasticnet, berarti l1_ratio sesuai input user
+        return self.alpha * r, self.alpha * (1 - r) #Ngebagi alpha sesuai rasio l1 sama l2nya, nentuin seberapa ngaruhnya gitu
+
+    def _penalty_value(self):
+        l1, l2 = self._reg_strength()
+        return l1 * np.abs(self.coef_).sum() + l2 / 2 * (self.coef_ @ self.coef_) #itung nilai penaltynya; L1 x sigma|w| + L2 x 1/2 x sigma w^2, biar tau seberapa ngaruh penaltynya ke loss function
+
+    def _penalty_grad(self):
+        l1, l2 = self._reg_strength()
+        return l1 * np.sign(self.coef_) + l2 * self.coef_ #itung gradien penaltynya; L1 x sign(w) + L2 x w, biar tau arah perubahan bobotnya sesuai penaltynya
+
     def _gradient(self, X, y):
         error = sigmoid(X @ self.coef_ + self.intercept_) - y #ni selisih tebakannya cuz p - y
-        grad_w = X.T @ error / len(y) #itung gradien bobotnya pake formula grad_w = 1/N * X^T * (p - y) biar tau arah perubahan bobot and kek tau juga kelebihan or kekurangan gitu
+        grad_w = X.T @ error / len(y) + self._penalty_grad() #itung gradien bobotnya pake formula grad_w = 1/N * X^T * (p - y) + gradien penalty biar tau arah perubahan bobot and kek tau juga kelebihan or kekurangan gitu
         grad_b = error.mean() #bias ga dikali fitur jd gradiennya rata-rata error ajah
         return grad_w, grad_b
     #turunan log-loss + sigmoid sebeenrnya ada di referensi and kek cuman (p-y)x gituh
 
     def _loss(self, X, y):
         p = np.clip(sigmoid(X @ self.coef_ + self.intercept_), 1e-15, 1 - 1e-15) #itung probabilitas tebakan model semua situs pake sigmoid, terus dibatesin biar ga sampe 0 atau 1 banget (biar ga error pas log) (log(0) error brok)
-        return float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))) #itung lossnya pake binary cross-entropy loss function, which is -1/N * sum(y*log(p) + (1-y)*log(1-p)) biar tau seberapa jauh tebakan model sama label aslinya :)
+        return float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p)) + self._penalty_value()) #itung lossnya pake binary cross-entropy loss function, which is -1/N * sum(y*log(p) + (1-y)*log(1-p)) biar tau seberapa jauh tebakan model sama label aslinya :)
     #Jadi kaya misal label aslinya 1, tapi tebakan modelnya 0.0001, maka lossnya bakal gede banget, tapi kalau tebakan modelnya 0.9999, lossnya bakal kecil banget. Jadi lossnya bakal kecil kalau tebakan modelnya mendekati label aslinya, dan lossnya bakal gede kalau tebakan modelnya jauh dari label aslinya.
     #kan yg dimaksimalin itu log-likelihood klo dari materi, disini log-loss itu negatifnya jd maksimalin likelihood = minimalin lossnya, hoho gradient descent hoho
+    #karena ada penalty jadinya log-loss + nilai penaltynya
 
     def predict_proba(self, X): #yang dikirim ke kaggle, nebak probabilitas phishing data baru 
         p1 = sigmoid(self._check_X(X) @ self.coef_ + self.intercept_)
