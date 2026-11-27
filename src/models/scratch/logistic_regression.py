@@ -24,11 +24,13 @@ def sigmoid(z):
 #This one kenapa dibatasin nilainya dari -500 ampe 500? karna kalau znya kebesaran kadang suka terlalu besar buat laptop me jadi dibatesin aja wong -500 sama +500 juga tetep sama-sama mendekati 0 dan 1 kek misal -1000 ato +1000
 
 class LogisticRegression: #as per saran dari spek tubes we bikin kelas, and as usual pake __init__
-    def __init__(self, learning_rate=0.1, max_iter=1000, tol=1e-6, fit_intercept=True): #nilai default yess
+    def __init__(self, learning_rate=0.1, max_iter=1000, tol=1e-6, fit_intercept=True, batch_size=None, random_state=42): #nilai default yess
         self.learning_rate = learning_rate #berapa besar perubahan bobotnya ntar
         self.max_iter = max_iter #max epoch bobotnya diupdate
         self.tol = tol #tolerance, kalau perubahannya udah kecil banget, stop ajaa trainingnya
         self.fit_intercept = fit_intercept #pake bias b atau ngga, kenapa harus ada? sebenernya ada kasus dia ga butuh which is kalau kolomnya dah ada angka 1 semua tp kek sklearn juga pake so kita pake juga for comparison purposes yess
+        self.batch_size = batch_size #berapa banyak data yang dipake buat update bobotnya, kalau None pake semua data (batch GD), 1 berarti SGD (stochastic), angka lain berarti mini-batch GD (mini-batch gradient descent)
+        self.random_state = random_state #buat ngeset seed random biar hasilnya bisa direproduksi as per spek juga
 
     def fit(self, X, y):
         X = self._check_X(X) #nyeragamin data/fitur jadi array numpy 2D
@@ -41,11 +43,15 @@ class LogisticRegression: #as per saran dari spek tubes we bikin kelas, and as u
         self.loss_history_ = [] #catetan loss tiap epoch
         prev_loss = np.inf #loss sebelumnya diinisialisasi jadi infinity biar bisa dibandingin sama loss epoch pertama yeshh
 
+        n = len(y) #jumlah datanyaa
+        batch = n if self.batch_size is None else int(self.batch_size) #kalau batch_size ga diisi, pake semua data, kalau diisi pake jumlah data sesuai batch_size
+        rng = np.random.default_rng(self.random_state) #ngeset seed random
+
         for epoch in range(self.max_iter): #yak ulang epoch sampe max iter same stuff
-            grad_w, grad_b = self._gradient(X, y)
-            self.coef_ -= self.learning_rate * grad_w #bobot baru = bobot lama - learning rate * gradien bobotnya (gradien itu arah perubahan bobotnya, kalau gradiennya positif berarti bobotnya harus dikurangin, kalau gradiennya negatif berarti bobotnya harus ditambahin) soale gradiennya ke arah loss naik meanwhile mau turun jadi dikurang
-            if self.fit_intercept:
-                self.intercept_ -= self.learning_rate * grad_b #update bias sama kek bobot sih
+            order = np.arange(n) if batch >= n else rng.permutation(n) #kalau batch size lebih gede dari jumlah data, gausah diacak, kalau lebih kecil dari jumlah data, diacak dulu biar tiap epoch beda-beda urutan datanya
+            for start in range(0, n, batch): #loop tiap potongan batch gitunya
+                idx = order[start:start + batch] #ambil index data sesuai batch size, misal batch size 10, ambil index 0-9, 10-19, 20-29, dst...
+                self._update(X[idx], y[idx]) #update bobotnya pake data sesuai index yang diambil, misal batch size 10, update bobot pake data 0-9, 10-19, 20-29, dst... kek atasnya aman lah paham
 
             loss = self._loss(X, y)
             self.loss_history_.append(loss) #abis update itung loss baru and dicatet, ntar loss_history_ bisa diplot jadi grafik loss per epoch for laporann yes, grafiknya harus TURUN
@@ -54,7 +60,13 @@ class LogisticRegression: #as per saran dari spek tubes we bikin kelas, and as u
             prev_loss = loss #simpen loss sekarang buat dibandingin di next epoch
 
         self.n_iter_ = epoch + 1 #catet berapa epoch yang dijalanin (+1 karna mulai dari 0)
-        return self 
+        return self
+
+    def _update(self, X, y): #1x update bobot and bias pake 1 potongan data
+        grad_w, grad_b = self._gradient(X, y)
+        self.coef_ -= self.learning_rate * grad_w #bobot baru = bobot lama - learning rate * gradien bobotnya (gradien itu arah perubahan bobotnya, kalau gradiennya positif berarti bobotnya harus dikurangin, kalau gradiennya negatif berarti bobotnya harus ditambahin) soale gradiennya ke arah loss naik meanwhile mau turun jadi dikurang
+        if self.fit_intercept: #kalau fit_intercept true, update biasnya juga
+            self.intercept_ -= self.learning_rate * grad_b #update bias sama kek bobot sih
 
     def _gradient(self, X, y):
         error = sigmoid(X @ self.coef_ + self.intercept_) - y #ni selisih tebakannya cuz p - y
