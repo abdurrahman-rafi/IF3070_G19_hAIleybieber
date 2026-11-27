@@ -1,0 +1,87 @@
+Main objective: rancang, implement supervised learning, eksperimen, and finally analisis hasil
+
+Rule:
+1. Berkelompok 5 orang
+2. Implementasi mengacu ke materi kuliah, kalau ambil dari internet/github orang harus cantumin sumbernya
+
+Deliverables:
+1. git repository
+2. commit dan branching sesuai best practice, including semantic commit messages
+Never commit ke main langsung, always pake branch
+Keep branches small (for a single task)
+Semantic Commit:
+- feat: (new feature for user)
+- fix: (bug fix for user)
+- docs: (ubah dokumentasi)
+- style: (formatting, missing semi colons)
+- refactor: (refactor, renaming variable)
+- test: (add missing tests, refactor tests)
+- chore: (update grunt task)
++ summary in present tense
+3. Struktur repository:
+- src -> code
+- docs -> laporan .pdf
+- output -> hasil run algoritma
+- readme.md
+
+Spek:
+Ada 2 dataset:
+1. data klasifikasi situs phishing dengan fitur menggambarkan struktur URL, teks, dan konten halaman.
+2. data regresi rating pemain sepak bola, dengan fitur profil, atribut teknis, dan atribut kiper
+
+Keduanya memuat fitur numerik dan kategorikal jadi harus paham konteks setiap fitur dan menyesuaikan tipe dan nilainya sebelum diproses
+*nanti datanya minta ajah*
+
+Pengolahan Data:
+- Data cleaning
+- Data transformation
+- Feature selection
+- Dimensionality reduction
+- Modelling dan validation: algoritma diterapkan pada dataset. Melatih model pembelajaran mesin yang akan mengklasifikasi fitur 'Target' berdasarkan fitur-fitur lain yang telah diberikan. Model akan divalidasi menggunakan metode train-test split atau k-fold cross-validation
+
+Preprocessing dilakukan terpisah pada training data dan test data
+
+Derren:
+Pilih antara:
+- Implementasikan logistic regression from scratch. Buat juga regulasi berikut:
+i. L1 regularization
+ii. L2 regularization
+iii. Elastic Net
+- Implementasikan KNN from scratch
+
+Implementasikan algoritma tsb menggunakan scikit-learn. Bandingkan hasil algoritma from scratch dan algoritma scikit-learn
+
+Model harus bisa di-save dan di-load. Implementasinya dibebaskan
+Algoritma optimasi model selain yang diajarkan di kelas akan dihitung sebagai bonus
+Implementasi KNN, Logistic Regression from scratch dapat dibuat dalam bentuk kelass (class KNN dst.) yang nantinya akan di-import ke notebook pengerjaan (template udah ada nanti minta aja)
+Untuk implementasi from scratch, library yang boleh digunakan adalah untuk perhitungan matematika saja, seperti NumPy dan sejenisnya
+
+Notebook yang dikumpulkan harus reproducible, yaitu menghasilkan nilai akhir yang sama dengan submisi Kaggle ketika dijalankan ulang oleh asisten
+
+Referensi
+[1] N. U. Maulidevi, "Introduction to Learning and Supervised Learning," IF3170 Inteligensi Artifisial, Edunex ITB, 2026. [Online]. Available: Slide Introduction to Learning. [Accessed: Nov. 2, 2026].
+[2] F. Z. Ruskanda, "CRISP-DM dan Data Understanding," IF3170 Inteligensi Artifisial, Edunex ITB, 2026. [Online]. Available: Slide CRISP-DM dan Data Understanding. [Accessed: Nov. 2, 2026].
+[3] E. Ferdian, "Data Preparation," IF3170 Inteligensi Artifisial, Edunex ITB, 2026. [Online]. Available: Slide Data Preparation. [Accessed: Nov. 2, 2026].
+[4] E. Ferdian, "KNN," IF3170 Inteligensi Artifisial, Edunex ITB, 2026. [Online]. Available: Slide KNN. [Accessed: Nov. 2, 2026].
+[5] N. U. Maulidevi, "Bayes Net," IF3170 Inteligensi Artifisial, Edunex ITB, 2024. [Online]. Available: Slide Bayes Net. [Accessed: Nov. 2, 2026].
+[6] N. U. Maulidevi, "IF3270 DTL-01: Attribute Types," YouTube, 2021. [Video]. Available: https://www.youtube.com/watch?v=UkZjVkVqUrQ. [Accessed: Nov. 2, 2026].
+[7] N. U. Maulidevi, "IF3270 DTL-02: What, Why, and When," YouTube, 2021. [Video]. Available: https://www.youtube.com/watch?v=zBUe2ma_14A. [Accessed: Nov. 2, 2026].
+[8] N. U. Maulidevi, "IF3270 DTL-03: Basic DTL Algorithm (ID3)," YouTube, 2021. [Video]. Available: https://www.youtube.com/watch?v=uSTgx9NiEHQ. [Accessed: Nov. 2, 2026].
+[9] N. U. Maulidevi, "IF3270 DTL-04: Information Gain," YouTube, 2021. [Video]. Available: https://www.youtube.com/watch?v=aVE7xQJNuCA. [Accessed: Nov. 2, 2026].
+[10] N. U. Maulidevi, "IF3270 Issues in DTL-01: Overfitting," YouTube, 2021. [Video]. Available: https://www.youtube.com/watch?v=hkxC117tEu4. [Accessed: Nov. 2, 2026].
+[11] N. U. Maulidevi, "IF3270 Issues in DTL-02: Continuous-valued Attribute," YouTube, 2021. [Video]. Available: https://www.youtube.com/watch?v=7x-62Kqj04k. [Accessed: Nov. 2, 2026].
+[12] N. U. Maulidevi, "IF3270 Issues in DTL-03: Missing Attribute Values," YouTube, 2021. [Video]. Available: https://www.youtube.com/watch?v=ZR7l0FYZLF8. [Accessed: Nov. 2, 2026].
+[13] N. U. Maulidevi, "IF3270 Issues in DTL-04: Alternative Measures for Selecting Attribute," YouTube, 2021. [Video]. Available: https://www.youtube.com/watch?v=4_Ueiuchxrk. [Accessed: Nov. 2, 2026].
+[14] N. U. Maulidevi, "IF3270 Issues in DTL-05: Attributes with Differing Costs," YouTube, 2021. [Video]. Available: https://www.youtube.com/watch?v=GxH3xjtCFcY. [Accessed: Nov. 2, 2026].
+[15] M. L. Khodra, "Logistic Regression: What & Why," YouTube, 2021. [Video]. Available: https://www.youtube.com/watch?v=QAKZ_pymEzc. [Accessed: Nov. 2, 2026].
+[16] M. L. Khodra, "Logistic Regression: Stochastic Gradient Ascent," YouTube, 2021. [Video]. Available: https://www.youtube.com/watch?v=O5NSNMQO1yU. [Accessed: Nov. 2, 2026].
+[17] F. Z. Ruskanda, "SVM: What & Why?," YouTube, 2021. [Video]. Available: https://www.youtube.com/watch?v=-aNlqGRdQy4. [Accessed: Nov. 2, 2026].
+[18] F. Z. Ruskanda, "SVM for Linearly Separable Data," YouTube, 2021. [Video]. Available: https://www.youtube.com/watch?v=RTcwgAlUwlo. [Accessed: Nov. 2, 2026].
+[19] F. Z. Ruskanda, "SVM for Non-linearly Separable Data," YouTube, 2021. [Video]. Available: https://www.youtube.com/watch?v=4kK5UJV-LhE. [Accessed: Nov. 2, 2026].
+[20] F. Z. Ruskanda, "SVM for Multi-Class Data," YouTube, 2021. [Video]. Available: https://www.youtube.com/watch?v=Jf7pjSMx14s. [Accessed: Nov. 2, 2026].
+[21] P. Cunningham and S. J. Delany, "k-Nearest Neighbour Classifiers: 2nd Edition (with Python examples)," arXiv:2004.04523, 2020. [Online]. Available: https://arxiv.org/abs/2004.04523. [Accessed: Nov. 2, 2026].
+[22] GeeksforGeeks, "Iterative Dichotomiser 3 (ID3) Algorithm From Scratch," GeeksforGeeks. [Online]. Available: https://www.geeksforgeeks.org/machine-learning/iterative-dichotomiser-3-id3-algorithm-from-scratch/. [Accessed: Nov. 2, 2026].
+[23] GeeksforGeeks, "CART (Classification And Regression Tree) in Machine Learning," GeeksforGeeks. [Online]. Available: https://www.geeksforgeeks.org/machine-learning/cart-classification-and-regression-tree-in-machine-learning/. [Accessed: Nov. 2, 2026].
+[24] GeeksforGeeks, "Decision Tree Algorithms," GeeksforGeeks. [Online]. Available: https://www.geeksforgeeks.org/machine-learning/decision-tree-algorithms/. [Accessed: Nov. 2, 2026].
+[25] GeeksforGeeks, "Support Vector Machine (SVM) Algorithm," GeeksforGeeks. [Online]. Available: https://www.geeksforgeeks.org/machine-learning/support-vector-machine-algorithm/. [Accessed: Nov. 2, 2026].
+[26] GeeksforGeeks, "Logistic Regression in Machine Learning," GeeksforGeeks. [Online]. Available: https://www.geeksforgeeks.org/machine-learning/understanding-logistic-regression/. [Accessed: Nov. 2, 2026].
