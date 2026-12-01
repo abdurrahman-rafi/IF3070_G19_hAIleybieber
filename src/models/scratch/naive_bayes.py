@@ -131,7 +131,7 @@ class NaiveBayes:
                 pos = np.clip(np.searchsorted(nilai, kolom[ada]), 0, len(nilai) - 1)
                 cocok = nilai[pos] == kolom[ada]
                 kat[ada] = np.where(cocok, pos, n_kat)
-            return kat
+        return kat
 
     @staticmethod
     def _check_X(X):
