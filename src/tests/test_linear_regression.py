@@ -6,6 +6,7 @@ Jalankan dari root repo:
 
 import os
 import tempfile
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -122,6 +123,36 @@ def test_metrics_match_sklearn():
     assert np.isclose(mae(y, pred), mean_absolute_error(y, pred))
     assert np.isclose(rmse(y, pred), mean_squared_error(y, pred) ** 0.5)
     assert np.isclose(r2_score(y, pred), sk_r2(y, pred))
+
+
+def test_accelerated_converges_faster_on_correlated_features():
+    rng = np.random.default_rng(0)
+    Z = rng.normal(size=(800, 12))
+    X = Z @ rng.normal(size=(12, 40)) + 0.01 * rng.normal(size=(800, 40))  # fitur sangat berkorelasi
+    y = X[:, :5] @ rng.normal(size=5) + 3.0 + rng.normal(0, 0.3, 800)
+    ref = LinearRegression(solver="normal").fit(X, y)
+    kw = dict(max_iter=30000, tol=1e-12)
+    plain = LinearRegression(accelerated=False, **kw).fit(X, y)
+    fast = LinearRegression(accelerated=True, **kw).fit(X, y)
+    assert fast.n_iter_ < plain.n_iter_
+    assert np.abs(fast.predict(X) - ref.predict(X)).max() < 1e-2
+
+
+def test_accelerated_l1_l2_match_plain():
+    X, y = _data()
+    for pen, a in (("l2", 0.05), ("l1", 0.5)):
+        kw = dict(penalty=pen, alpha=a, max_iter=30000, tol=1e-13)
+        p = LinearRegression(accelerated=False, **kw).fit(X, y)
+        f = LinearRegression(accelerated=True, **kw).fit(X, y)
+        assert np.allclose(p.coef_std_, f.coef_std_, atol=1e-4), pen
+
+
+def test_warns_when_not_converged():
+    X, y = _data()
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        LinearRegression(max_iter=3, accelerated=False).fit(X, y)
+    assert any(issubclass(w.category, RuntimeWarning) for w in caught)
 
 
 def test_input_validation():
