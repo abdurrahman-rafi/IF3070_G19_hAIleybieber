@@ -6,6 +6,7 @@ import numpy as np
 from sklearn.model_selection import train_test_split
 
 from ..dataset.loader import DATA_DIRS, RAW_DIR, load_data  # noqa: F401 (biar import lama tetap jalan)
+from ..dataset.row_cleaning import bersihkan_train
 from .dimensionality_reduction import PCAStep
 from .feature_selection import FeatureSelector
 from .transformation import (META, SKILL, KIPER, AttributeConstructor, BolaAttributeConstructor, BolaErrorFixer,
@@ -75,6 +76,8 @@ class PrepPipeline:
 
 def split_train_val(train_df, stratify=True):
     # phishing pakai stratify, bola (regresi) nggak
+    # duplikat dibuang dulu sebelum dibagi biar baris kembar gak kepisah ke train dan validasi
+    train_df = bersihkan_train(train_df, klasifikasi=stratify)
     strat = train_df[TARGET] if stratify else None
     train_set, val_set = train_test_split(train_df, test_size=VAL_SIZE, stratify=strat, random_state=SEED)
     return train_set.reset_index(drop=True), val_set.reset_index(drop=True)
@@ -134,9 +137,13 @@ def get_model_data(dataset, name, train_set, val_set, test_df, train_df=None, fi
     else:
         pipe = build_bola_pipeline(name, **kwargs)
         cast = float
+    # cleaning baris (record gak valid sama duplikat) cuma buat data yang dipakai fit, val sama test dibiarin utuh
+    klasifikasi = dataset == 'phishing'
     if final:
+        train_df = bersihkan_train(train_df, klasifikasi)
         X_full = pipe.fit_transform(train_df)
         return X_full, train_df[TARGET].values.astype(cast), pipe.transform(test_df), pipe
+    train_set = bersihkan_train(train_set, klasifikasi)
     X_tr = pipe.fit_transform(train_set)
     return (X_tr, pipe.transform(val_set), train_set[TARGET].values.astype(cast),
             val_set[TARGET].values.astype(cast), pipe.transform(test_df), pipe)

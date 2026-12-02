@@ -6,6 +6,7 @@ from ..preprocessing.dimensionality_reduction import PCA, n_components_for
 from ..preprocessing.feature_selection import FeatureSelector
 from ..preprocessing.pipeline import percent_cols, ratio_cols, sentinel_cols
 from .loader import load_data, load_sample_submission
+from .row_cleaning import hapus_duplikat, seleksi_record
 from ..preprocessing.transformation import (KIPER, META, SKILL, UANG, AttributeConstructor, BolaAttributeConstructor,
                                             DataErrorFixer, DropCols, Log1pTransformer, LogUang, MedianImputer,
                                             MinMaxScaler, PositionImputer, PositionInteraction, StandardScaler)
@@ -389,48 +390,17 @@ class DataPreparation:
     def _catat(self, kode, nama, berubah, info):
         self.laporan_[kode].append((nama, berubah, info))
 
-    # 1a. pilih baris, train aja
+    # 1a. pilih baris, train aja (isinya di row_cleaning.py biar dipakai pipeline juga)
     def pilih_record(self, df):
-        n0 = len(df)
-        df = df[df[TARGET].notna()]
-        fitur = [c for c in df.columns if c not in (ID, TARGET)]
-        terlalu_kosong = df[fitur].isna().mean(axis=1) > self.max_missing
-        df = df[~terlalu_kosong]
-        if not self.klasifikasi:
-            df = df[df[TARGET].between(1, 99)]  # rating pemain valid cuma 1 sampai 99
-        if self.sample_frac:
-            # sampling kalau datanya kegedean, klasifikasi pakai stratified
-            grup = df.groupby(TARGET, group_keys=False) if self.klasifikasi else None
-            df = (grup.apply(lambda g: g.sample(frac=self.sample_frac, random_state=self.seed)) if grup is not None
-                  else df.sample(frac=self.sample_frac, random_state=self.seed))
-        info = (f'{n0} -> {len(df)} baris (cek target kosong/di luar rentang, fitur kosong > {self.max_missing:.0%}'
-                + (f', sampling {self.sample_frac:.0%}' if self.sample_frac else '; datanya kecil jadi gak di-sampling')
-                + ')')
-        self._catat('1a', 'seleksi record', len(df) != n0, info)
-        return df.reset_index(drop=True)
+        df, info, berubah = seleksi_record(df, self.klasifikasi, self.max_missing, self.sample_frac, self.seed)
+        self._catat('1a', 'seleksi record', berubah, info)
+        return df
 
     # 2d. duplikat, train aja
     def hapus_duplikat(self, df):
-        fitur = [c for c in df.columns if c not in (ID, TARGET)]
-        n0 = len(df)
-        df = df.drop_duplicates(subset=fitur + [TARGET])
-        dup = df.duplicated(subset=fitur, keep=False)
-        n_konflik = 0
-        if dup.any():
-            # fitur sama tapi labelnya beda
-            if self.klasifikasi:
-                beda = df[dup].groupby(fitur, dropna=False)[TARGET].transform('nunique') > 1
-                n_konflik = int(beda.sum())
-                df = df.drop(index=beda[beda].index)
-            else:
-                n_konflik = int(dup.sum())
-                df = df.copy()
-                df[TARGET] = df.groupby(fitur, dropna=False)[TARGET].transform('mean')
-                df = df.drop_duplicates(subset=fitur)
-        n_hapus = n0 - len(df)
-        info = f'{n_hapus} baris duplikat dibuang, {n_konflik} baris label kontradiksi ditangani'
-        self._catat('2d', 'hapus duplikat', n_hapus > 0, info if n_hapus else info + ' (datanya udah bersih)')
-        return df.reset_index(drop=True)
+        df, info, berubah = hapus_duplikat(df, self.klasifikasi)
+        self._catat('2d', 'hapus duplikat', berubah, info)
+        return df
 
     # 4b. cek train sama test
     def cek_append(self, train_df, test_df):
