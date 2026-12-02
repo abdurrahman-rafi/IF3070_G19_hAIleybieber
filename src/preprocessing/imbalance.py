@@ -1,7 +1,6 @@
 # cek keseimbangan kelas
 # phishing rasionya hampir 1:1 jadi gak ada resampling, bola regresi jadi gak ada kelas
 
-import numpy as np
 import pandas as pd
 
 
