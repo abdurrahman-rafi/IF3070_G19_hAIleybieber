@@ -1,7 +1,7 @@
 """Linear Regression from scratch (NumPy + pandas only).
-
+ 
 Tugas Besar 2 IF3070 - Supervised Learning.
-
+ 
 Fitur:
     * Pelatihan dengan Gradient Descent (batch atau mini-batch).
     * Normal equation sebagai pembanding (``solver="normal"``).
@@ -10,25 +10,31 @@ Fitur:
     * Antarmuka mengikuti konvensi scikit-learn: ``fit``, ``predict``, ``score``,
       ``get_params``, ``set_params``, atribut hasil belajar berakhiran ``_``.
     * ``save`` / ``load`` (JSON, tanpa pickle).
-
+ 
 Fungsi objektif yang diminimalkan::
-
+ 
     J(w, b) = 1/(2n) * sum_i (y_i - (x_i . w + b))^2
               + (alpha / 2) * ||w||_2^2      (penalty="l2")
               + alpha * ||w||_1              (penalty="l1")
-
+ 
 Hubungan dengan scikit-learn (fitur sudah distandarisasi):
     * Lasso(alpha=a)  <=>  LinearRegression(penalty="l1", alpha=a)
     * Ridge(alpha=a)  <=>  LinearRegression(penalty="l2", alpha=a / n_samples)
-
-Referensi:
-    [1] N. U. Maulidevi, "Introduction to Learning and Supervised Learning",
-        IF3170 Inteligensi Artifisial, Edunex ITB, 2026 (hipotesis linear,
-        fungsi biaya SSE, gradient descent).
+ 
+Sumber rujukan (spek poin 2: adaptasi di luar salindia wajib dikomentari dan dimasukkan ke laporan):
+    [1] N. U. Maulidevi, "Linear Regression & Logistic Regression" (Materi11),
+        IF3070 Dasar Inteligensi Artifisial, Edunex ITB, Semester I TA 2026/2027:
+        hipotesis h(x) = theta^T x, fungsi biaya SSE, solusi analitik, dan
+        gradient descent.
     [2] A. Beck and M. Teboulle, "A Fast Iterative Shrinkage-Thresholding
-        Algorithm for Linear Inverse Problems", SIAM J. Imaging Sci., 2009
-        (soft-thresholding / proximal gradient untuk L1; dipakai agar bobot
-        L1 benar-benar bisa bernilai 0).
+        Algorithm for Linear Inverse Problems", SIAM J. Imaging Sci., 2(1),
+        183-202, 2009. Dipakai untuk soft-thresholding (L1 proksimal, agar bobot
+        bisa tepat 0) dan percepatan Nesterov (FISTA).
+    [3] B. O'Donoghue and E. Candes, "Adaptive Restart for Accelerated Gradient
+        Schemes", Found. Comput. Math., 15(3), 715-732, 2015. Restart momentum
+        berbasis nilai loss.
+    Bagian yang tidak ada di salindia: regularisasi L1/L2, standarisasi di dalam
+    model, mini-batch, dan percepatan Nesterov (item 2-3 di atas).
 """
 
 from __future__ import annotations
