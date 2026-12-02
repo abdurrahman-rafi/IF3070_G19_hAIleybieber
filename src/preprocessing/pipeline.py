@@ -74,6 +74,41 @@ class PrepPipeline:
             return pickle.load(f)
 
 
+class PreparationPipeline(PrepPipeline):
+    # bungkus PhishingPreparation / BolaPreparation (dataset/cleaning.py) biar cara pakainya sama kayak PrepPipeline
+    def __init__(self, prep, target=TARGET):
+        self.prep = prep
+        self.target = target
+        self.steps = []
+
+    def fit(self, df):
+        self.prep.fit(df)
+        self.steps = [(f'{kode} {nama}', step) for kode, nama, step in self.prep.steps_]
+        self.feature_names_ = self.prep.feature_names_
+        if len(self.prep.X_train_) != len(df):
+            # baris kembar/gak valid kebuang, y harus diambil dari pipe.y_train_ bukan dari df
+            print(f'catatan: {len(df) - len(self.prep.X_train_)} baris train kebuang, pakai pipe.y_train_')
+        self.y_train_ = self.prep.y_train_
+        return self
+
+    def transform(self, df, as_numpy=True):
+        return self.prep.transform(df, as_numpy)
+
+    def fit_transform(self, df, as_numpy=True):
+        self.fit(df)
+        return to_matrix(self.prep.X_train_) if as_numpy else self.prep.X_train_
+
+    def checklist(self, tampilkan=True):
+        return self.prep.checklist(tampilkan)
+
+
+def _preparation_baru(dataset, **kwargs):
+    # import di dalam fungsi soalnya cleaning.py juga import pipeline.py
+    from ..dataset.cleaning import BolaPreparation, PhishingPreparation
+    cls = PhishingPreparation if dataset == 'phishing' else BolaPreparation
+    return PreparationPipeline(cls(**kwargs))
+
+
 def split_train_val(train_df, stratify=True):
     # phishing pakai stratify, bola (regresi) nggak
     # duplikat dibuang dulu sebelum dibagi biar baris kembar gak kepisah ke train dan validasi
@@ -83,8 +118,12 @@ def split_train_val(train_df, stratify=True):
     return train_set.reset_index(drop=True), val_set.reset_index(drop=True)
 
 
-def build_phishing_pipeline(model='logreg', k=None, pca_components=None, scaler='standard'):
+def build_phishing_pipeline(model='logreg', k=None, pca_components=None, scaler='standard', versi='lama'):
     # logreg: semua fitur, knn dan nb: k fitur terbaik, dtl: null dibiarin dan tanpa scaling
+    # versi='baru' pakai PhishingPreparation (data preparation lengkap di dataset/cleaning.py)
+    if versi == 'baru':
+        return _preparation_baru('phishing', k_fitur=k, pca=pca_components,
+                                 scaler=None if model == 'dtl' else scaler)
     steps = [
         ('fix_errors', DataErrorFixer(sentinel_cols, ratio_cols, percent_cols)),
         ('construct', AttributeConstructor()),
@@ -106,10 +145,13 @@ def build_phishing_pipeline(model='logreg', k=None, pca_components=None, scaler=
     return PrepPipeline(steps)
 
 
-def build_bola_pipeline(model='linreg', interaksi=True, scale=True):
+def build_bola_pipeline(model='linreg', interaksi=True, scale=True, versi='lama'):
     # linreg: lengkap pakai interaksi posisi dan standardisasi, dtl: tanpa interaksi dan tanpa scaling
+    # versi='baru' pakai BolaPreparation (data preparation lengkap di dataset/cleaning.py)
     if model == 'dtl':
         interaksi, scale = False, False
+    if versi == 'baru':
+        return _preparation_baru('bola', interaksi=interaksi, scaler='standard' if scale else None)
     steps = [
         ('drop_id', DropCols(['id'])),
         ('fix_errors', BolaErrorFixer()),

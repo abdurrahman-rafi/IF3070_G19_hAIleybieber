@@ -197,6 +197,11 @@ class BolaErrorFix:
         X['level_liga'] = X['level_liga'].round().clip(1, 4)  # aslinya bulat 1 sampai 4, ada yang 1.00003
         X[SKILL + KIPER] = X[SKILL + KIPER].clip(0, 99)
         X[UANG] = X[UANG].clip(lower=0)
+        # gaji 0 selalu barengan sama level_liga kosong, jadi ini pemain tanpa klub, bukan gajinya beneran 0
+        # nilai 0-nya dijadiin kosong biar gak dipakai buat nebak nilai pasar
+        X['tanpa_klub'] = ((X['gaji'] == 0) | X['level_liga'].isna()).astype(float)
+        X.loc[X['gaji'] == 0, 'gaji'] = np.nan
+        X.loc[X['nilai_pasar'] == 0, 'nilai_pasar'] = np.nan
         X.loc[~X['tinggi_cm'].between(140, 220), 'tinggi_cm'] = np.nan  # di luar ini pasti salah input
         X.loc[~X['berat_kg'].between(40, 130), 'berat_kg'] = np.nan
         X['bentuk_badan'] = X['tipe_badan'].str.split(' ').str[0]
@@ -556,6 +561,7 @@ class BolaPreparation(DataPreparation):
             ('1b', 'buang kolom id (cuma penanda)', DropCols([ID])),
             ('2b', 'rapikan teks kategori', CategoricalCleaner()),
             ('2b', 'nilai gak masuk akal + pecah tipe_badan', BolaErrorFix()),
+            ('3a', 'log nilai uang', LogUang()),  # duluan biar imputasi regresi uangnya di skala log
             ('2a', 'penanda missing', MissingFlagger(0.05)),
             ('2a', 'tebak posisi dari pola atribut', PositionImputer(SKILL + KIPER)),
             ('2a', 'tinggi_cm <-> kelas_tinggi saling ngisi', HeightFiller()),
@@ -563,7 +569,6 @@ class BolaPreparation(DataPreparation):
             ('2a', 'imputasi median', MedianImputer()),
             ('2a', 'imputasi modus kategori', ModeImputer()),
             ('2c', 'outlier kolom meta', OutlierHandler(0.005, 0.995, cols=META, method=self.outlier)),
-            ('3a', 'log nilai uang', LogUang()),
             ('4a', 'join tabel lini posisi', LiniJoiner()),
             ('3a', 'diskretisasi usia', Discretizer('usia', [-np.inf, 21, 25, 29, 33, np.inf], usia_label,
                                                     'kelompok_usia')),
