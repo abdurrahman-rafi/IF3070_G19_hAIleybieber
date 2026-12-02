@@ -1,13 +1,13 @@
 # bikin semua langkah jadi satu pipeline per dataset jd sama kayak bagian Preparation Pipeline di notebook
 
 import pickle
-from pathlib import Path
 
 import numpy as np
-import pandas as pd
 from sklearn.model_selection import train_test_split
 
-from .dimensionality_reduction import PCA, PCAStep
+from ..dataset.loader import DATA_DIRS, RAW_DIR, load_data  # noqa: F401 (biar import lama tetap jalan)
+from ..dataset.row_cleaning import bersihkan_train
+from .dimensionality_reduction import PCAStep
 from .feature_selection import FeatureSelector
 from .transformation import (META, SKILL, KIPER, AttributeConstructor, BolaAttributeConstructor, BolaErrorFixer,
                              CategoricalEncoder, DataErrorFixer, DropCols, Log1pTransformer, LogUang,
@@ -17,14 +17,6 @@ from .transformation import (META, SKILL, KIPER, AttributeConstructor, BolaAttri
 SEED = 42
 TARGET = 'target'
 VAL_SIZE = 0.2
-
-# lokasi data mentah, dihitung dari root repo jadi aman dipanggil dari notebook maupun script
-ROOT_DIR = Path(__file__).resolve().parents[2]
-RAW_DIR = ROOT_DIR / 'data' / 'raw'
-DATA_DIRS = {
-    'phishing': RAW_DIR / 'phishing',
-    'bola': RAW_DIR / 'bola',
-}
 
 # kolom khusus phishing (hasil Data Understanding)
 sentinel_cols = ['usia_domain', 'durasi_registrasi_domain']
@@ -82,19 +74,10 @@ class PrepPipeline:
             return pickle.load(f)
 
 
-def load_data(dataset):
-    # dataset: 'phishing' / 'bola' (otomatis ambil dari data/raw), atau path folder lain
-    # id dibaca sebagai teks soalnya ada yang mirip angka
-    data_dir = DATA_DIRS[dataset] if dataset in DATA_DIRS else Path(dataset)
-    if not (data_dir / 'train.csv').exists():
-        raise FileNotFoundError(f'train.csv tidak ditemukan di {data_dir}')
-    train_df = pd.read_csv(data_dir / 'train.csv', dtype={'id': str})
-    test_df = pd.read_csv(data_dir / 'test.csv', dtype={'id': str})
-    return train_df, test_df
-
-
 def split_train_val(train_df, stratify=True):
     # phishing pakai stratify, bola (regresi) nggak
+    # duplikat dibuang dulu sebelum dibagi biar baris kembar gak kepisah ke train dan validasi
+    train_df = bersihkan_train(train_df, klasifikasi=stratify)
     strat = train_df[TARGET] if stratify else None
     train_set, val_set = train_test_split(train_df, test_size=VAL_SIZE, stratify=strat, random_state=SEED)
     return train_set.reset_index(drop=True), val_set.reset_index(drop=True)
@@ -154,9 +137,13 @@ def get_model_data(dataset, name, train_set, val_set, test_df, train_df=None, fi
     else:
         pipe = build_bola_pipeline(name, **kwargs)
         cast = float
+    # cleaning baris (record gak valid sama duplikat) cuma buat data yang dipakai fit, val sama test dibiarin utuh
+    klasifikasi = dataset == 'phishing'
     if final:
+        train_df = bersihkan_train(train_df, klasifikasi)
         X_full = pipe.fit_transform(train_df)
         return X_full, train_df[TARGET].values.astype(cast), pipe.transform(test_df), pipe
+    train_set = bersihkan_train(train_set, klasifikasi)
     X_tr = pipe.fit_transform(train_set)
     return (X_tr, pipe.transform(val_set), train_set[TARGET].values.astype(cast),
             val_set[TARGET].values.astype(cast), pipe.transform(test_df), pipe)
