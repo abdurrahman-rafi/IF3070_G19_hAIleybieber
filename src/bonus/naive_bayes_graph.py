@@ -4,6 +4,7 @@ from matplotlib.patches import Circle, FancyArrowPatch
 
 
 def feature_class_mutual_info(model):
+    # mutual information fitur-kelas dihitung langsung dari tabel P(a | kelas) dan prior milik model, satuannya nat
     prior = np.exp(model.log_prior_)
     mi = []
     for tabel in model.log_likelihood_:
@@ -14,6 +15,7 @@ def feature_class_mutual_info(model):
 
 
 def feature_direction(model):
+    # positif kalo nilai fitur yang tinggi lebih condong ke kelas 1, negatif kalo ke kelas 0 (buat warna simpul)
     arah = []
     for tabel in model.log_likelihood_:
         p = np.exp(tabel[:, :-1])

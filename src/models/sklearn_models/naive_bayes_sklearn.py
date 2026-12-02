@@ -1,3 +1,10 @@
+"""
+Pembanding sklearn buat NaiveBayes from scratch.
+
+CategoricalNB dikasih diskretisasi yang sama persis kayak versi scratch (SameBinDiscretizer),
+jadi bedanya cuma di implementasi, bukan di datanya. GaussianNB dipake buat lihat bedanya
+kalo fitur dianggep berdistribusi normal.
+"""
 import numpy as np
 from sklearn.impute import SimpleImputer
 from sklearn.naive_bayes import CategoricalNB, GaussianNB
@@ -5,6 +12,7 @@ from sklearn.pipeline import make_pipeline
 
 
 class SameBinDiscretizer:
+    # meniru aturan diskrit/bin kuantil di NaiveBayes scratch, NaN diisi median karena CategoricalNB gak nerima NaN
     def __init__(self, n_bins=10, max_categories=20):
         self.n_bins = n_bins
         self.max_categories = max_categories
@@ -43,6 +51,7 @@ class SameBinDiscretizer:
 
 
 class CategoricalNBSklearn:
+    # bungkus diskretisasi + CategoricalNB supaya antarmukanya sama kayak NaiveBayes scratch
     def __init__(self, alpha=1.0, n_bins=10, max_categories=20):
         self.alpha = alpha
         self.n_bins = n_bins

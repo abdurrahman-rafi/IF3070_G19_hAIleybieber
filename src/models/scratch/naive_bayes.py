@@ -1,6 +1,17 @@
+"""
+Naive Bayes from scratch, ngikutin salindia kuliah IF3070 (Bayesian Learning / Naive Bayes).
+
+Model nyari kelas dengan P(vj) * prod P(ai | vj), semua atribut dianggep saling bebas kalo kelasnya diketahui.
+Tambahan di luar salindia:
+- Laplace smoothing (alpha) biar gak ada probabilitas 0.
+- Fitur dengan nilai unik banyak dibagi jadi bin kuantil, terus diperlakukan kayak atribut kategorikal.
+- Perkalian probabilitas diganti jumlah log biar gak underflow.
+- NaN dilewatin pas hitung, jadi gak ikut ngasih suara.
+"""
 import json
 
 import numpy as np
+
 
 class NaiveBayes:
     def __init__(self, alpha = 1.0, n_bins= 10, max_categories=20):
@@ -13,6 +24,7 @@ class NaiveBayes:
         self.max_categories = max_categories
 
     def fit(self, X, y):
+        # hitung prior tiap kelas, terus tabel P(nilai | kelas) per fitur (disimpen dalam bentuk log)
         X = self._check_X(X)
         y = np.asarray(y).ravel()
         if len(X) != len(y):
@@ -31,6 +43,7 @@ class NaiveBayes:
             ada = ~np.isnan(kolom)
             nilai_unik = np.unique(kolom[ada])
 
+            # nilai unik sedikit dianggep diskrit, selebihnya dibagi bin kuantil
             if len(nilai_unik) <= self.max_categories:
                 spec = {'tipe' : 'diskrit', 'nilai' : nilai_unik.tolist()}
             else:
@@ -41,11 +54,13 @@ class NaiveBayes:
             kat = self._ke_kategori(kolom, spec) 
             n_kat = self._jumlah_kategori(spec)
 
+            # kolom terakhir buat nilai yang gak pernah keliatan pas training
             hitung = np.zeros((n_kelas, n_kat + 1))
             valid = kat >= 0
             np.add.at(hitung, (y_idx[valid], kat[valid]), 1)
 
             total_kelas = hitung.sum(axis = 1, keepdims = True)
+            # Laplace smoothing: P = (hitung + alpha) / (total + alpha * jumlah kategori)
             prob = (hitung + self.alpha)/(total_kelas + self.alpha * (n_kat + 1))
 
             self.feature_spec_.append(spec)
@@ -55,6 +70,7 @@ class NaiveBayes:
         return self
 
     def _joint_log_likelihood(self, X):
+        # log P(vj) + jumlah log P(ai | vj) per baris, NaN gak ditambahin
         self._check_fitted()
         X = self._check_X(X)
         if X.shape[1] != self.n_features_in_:
@@ -71,6 +87,7 @@ class NaiveBayes:
         return jll
 
     def predict_proba(self, X):
+        # skor dikurangi nilai max dulu (log-sum-exp trick) biar exp-nya stabil
         jll = self._joint_log_likelihood(X)
         jll = jll - jll.max(axis=1, keepdims=True)
 
@@ -78,6 +95,7 @@ class NaiveBayes:
         return skor/skor.sum(axis=1, keepdims=True)
 
     def predict(self, X, threshold = None):
+        # tanpa threshold pilih kelas dengan proba tertinggi, biner boleh pake threshold sendiri
         proba = self.predict_proba(X)
         if threshold is None:
             return self.classes_[np.argmax(proba, axis = 1)]
@@ -90,6 +108,7 @@ class NaiveBayes:
         return{'alpha' : self.alpha, 'n_bins' : self.n_bins, 'max_categories': self.max_categories}
 
     def save(self, path):
+        # disimpen jadi JSON (tabel log-probabilitas aja), jadi gak tergantung versi python
         self._check_fitted()
         data = {
             'params' : self.get_params(),
@@ -115,9 +134,11 @@ class NaiveBayes:
 
     @staticmethod
     def _jumlah_kategori(spec):
+        # jumlah kategori yang dikenal fitur ini (belum termasuk kategori 'tidak dikenal')
         return len(spec['nilai']) if spec ['tipe'] == 'diskrit' else len (spec['batas']) + 1
 
     def _ke_kategori(self, kolom, spec):
+        # ubah nilai jadi indeks kategori, -1 buat NaN, indeks terakhir buat nilai yang belum pernah dilihat
         kat = np.full(len(kolom), -1, dtype=int)
         ada = ~np.isnan(kolom)
         n_kat = self._jumlah_kategori(spec)
