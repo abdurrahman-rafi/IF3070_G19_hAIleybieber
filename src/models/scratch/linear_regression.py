@@ -34,6 +34,7 @@ Referensi:
 from __future__ import annotations
 
 import json
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -97,6 +98,11 @@ class LinearRegression:
         Berhenti jika perubahan loss antar-epoch <= tol.
     batch_size : int or None, default=None
         ``None`` = batch gradient descent. Bilangan bulat = mini-batch.
+    accelerated : bool, default=True
+        Percepatan Nesterov (FISTA) dengan restart berbasis nilai loss, hanya
+        untuk batch gradient descent (``batch_size=None``). Jauh lebih cepat
+        konvergen pada fitur berkorelasi tinggi/kolinear. ``False`` = gradient
+        descent biasa.
     standardize : bool, default=True
         Standarisasi fitur (mean 0, std 1) memakai statistik data latih.
         Set ``False`` jika preprocessing di luar model sudah distandarisasi.
@@ -138,6 +144,7 @@ class LinearRegression:
         max_iter=5000,
         tol=1e-10,
         batch_size=None,
+        accelerated=True,
         standardize=True,
         scale_columns=None,
         shuffle=True,
@@ -150,6 +157,7 @@ class LinearRegression:
         self.max_iter = max_iter
         self.tol = tol
         self.batch_size = batch_size
+        self.accelerated = accelerated
         self.standardize = standardize
         self.scale_columns = scale_columns
         self.shuffle = shuffle
@@ -167,6 +175,7 @@ class LinearRegression:
             "max_iter": self.max_iter,
             "tol": self.tol,
             "batch_size": self.batch_size,
+            "accelerated": self.accelerated,
             "standardize": self.standardize,
             "scale_columns": self.scale_columns,
             "shuffle": self.shuffle,
@@ -297,6 +306,14 @@ class LinearRegression:
         else:
             w, b, history, n_iter = self._fit_gd(Xs, y_arr)
 
+        if self.solver == "gd" and n_iter >= int(self.max_iter):
+            warnings.warn(
+                f"Gradient descent belum konvergen setelah {n_iter} epoch (tol={self.tol}). "
+                "Naikkan max_iter, aktifkan accelerated=True, atau gunakan alpha L2 lebih besar.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+
         # Simpan di ruang standar dan di ruang asli
         self.coef_std_ = w
         self.intercept_std_ = float(b)
@@ -348,6 +365,10 @@ class LinearRegression:
         history = [prev]
         n_iter = 0
 
+        if self.accelerated and batch >= n:
+            w, b, history, n_iter = self._fit_accelerated(Xs, y, w, b, lr, history)
+            return w, b, history, n_iter
+
         for epoch in range(1, int(self.max_iter) + 1):
             order = rng.permutation(n) if (self.shuffle and batch < n) else np.arange(n)
             for start in range(0, n, batch):
@@ -370,6 +391,49 @@ class LinearRegression:
                 raise FloatingPointError(
                     "Loss divergen (inf/NaN). Turunkan learning_rate atau pakai None (otomatis)."
                 )
+            if abs(prev - loss) <= self.tol:
+                break
+            prev = loss
+        return w, b, history, n_iter
+
+    def _fit_accelerated(self, Xs, y, w, b, lr, history):
+        """Batch gradient descent dengan percepatan Nesterov (FISTA) + restart.
+
+        Referensi: Beck & Teboulle (2009); restart berbasis nilai fungsi dari
+        O'Donoghue & Candes, "Adaptive Restart for Accelerated Gradient
+        Schemes", Found. Comput. Math., 2015.
+        """
+        n = Xs.shape[0]
+        w_prev, b_prev, t = w.copy(), b, 1.0
+        prev = history[-1]
+        n_iter = 0
+        for epoch in range(1, int(self.max_iter) + 1):
+            t_next = 0.5 * (1.0 + np.sqrt(1.0 + 4.0 * t * t))
+            beta = (t - 1.0) / t_next
+            zw = w + beta * (w - w_prev)  # titik ekstrapolasi
+            zb = b + beta * (b - b_prev)
+
+            err = Xs @ zw + zb - y
+            grad_w = Xs.T @ err / n
+            if self.penalty == "l2":
+                grad_w = grad_w + self.alpha * zw
+            w_new = zw - lr * grad_w
+            b_new = zb - lr * float(err.mean())
+            if self.penalty == "l1":
+                w_new = _soft_threshold(w_new, lr * self.alpha)
+
+            loss = self._objective(Xs, y, w_new, b_new)
+            n_iter = epoch
+            if not np.isfinite(loss):
+                raise FloatingPointError(
+                    "Loss divergen (inf/NaN). Turunkan learning_rate atau pakai None (otomatis)."
+                )
+            if loss > prev:  # loss naik -> restart momentum, langkah berikutnya GD biasa
+                t, w_prev, b_prev = 1.0, w.copy(), b
+                history.append(prev)
+                continue
+            w_prev, b_prev, w, b, t = w, b, w_new, b_new, t_next
+            history.append(loss)
             if abs(prev - loss) <= self.tol:
                 break
             prev = loss
