@@ -232,14 +232,19 @@ class BolaAttributeConstructor:
 
 class PositionInteraction:
     # tiap atribut dikali penanda posisi, jadi bobot atributnya bisa beda per posisi
+    # kiper_cuma_kiper=True: atribut kiper cuma dikali penanda posisi kiper (dipakai BolaPreparation / versi baru)
+    # default False biar pipeline versi lama tetep sama persis kayak sebelumnya
+    def __init__(self, kiper_cuma_kiper=False):
+        self.kiper_cuma_kiper = kiper_cuma_kiper
+
     def fit(self, X, y=None):
         self.pos_cols_ = [c for c in X.columns if c.startswith('pos_')]
         return self
 
     def transform(self, X):
-        base = X[SKILL + KIPER]
         parts = [X]
         for p in self.pos_cols_:
+            base = X[SKILL + KIPER] if (p == 'pos_kiper' or not self.kiper_cuma_kiper) else X[SKILL]
             inter = base.mul(X[p], axis=0)
             inter.columns = [f'{c}_x_{p}' for c in base.columns]
             parts.append(inter)
