@@ -1,17 +1,12 @@
 # Pustaka untuk hitungan matematika (boleh dipakai di model from scratch)
-numpy
-pandas
+numpy==2.5.5
+pandas==3.1.1
 
 # Pustaka pembanding dan bantuan (tidak untuk model from scratch)
-scikit-learn
-scipy
+scikit-learn==1.9.1
+scipy==1.18.1
 
 # Grafik dan notebook
-matplotlib
-seaborn
-jupyter
-
-# Opsional, untuk bonus
-# imbalanced-learn
-# graphviz
-# imageio
+matplotlib==3.11.2
+seaborn==0.13.2
+jupyter==1.1.1
