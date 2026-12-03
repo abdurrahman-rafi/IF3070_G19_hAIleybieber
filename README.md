@@ -1,55 +1,46 @@
 # IF3070 Tugas Besar 2: Supervised Learning
 
-Repository ini berisi tugas besar 2 mata kuliah IF3070 Dasar Inteligensi Artifisial 2026/2027.
-Kita membuat dua sistem untuk GOATBANGET:
+Tugas besar 2 IF3070 Dasar Inteligensi Artifisial oleh kelompok G19 (hAIley bieber). Repository ini berisi implementasi from scratch Decision Tree Learning (CART), Logistic Regression, Naive Bayes, dan Linear Regression, beserta perbandingannya dengan scikit-learn, untuk dua persoalan:
 
 1. Deteksi situs phishing (klasifikasi).
 2. Prediksi rating pemain sepak bola (regresi).
 
-Status: kerangka proyek. Semua file masih kosong dan hanya berisi penjelasan.
-
-## Struktur folder
-
-| Folder atau file | Isi |
-|---|---|
-| `src/` | Semua kode sumber. |
-| `docs/` | Laporan dalam bentuk PDF. |
-| `output/` | Hasil menjalankan program: model tersimpan, submisi Kaggle, gambar, video. |
-| `data/` | Dataset dari Kaggle. Tidak ikut di-commit. |
-| `requirements.txt` | Daftar pustaka Python yang dipakai. |
-
-Penjelasan tiap folder ada di README di dalam folder itu.
+Kode ada di `src/`, laporan di `docs/`, dan hasil run (model, submisi, gambar) di `output/`.
 
 ## Cara setup
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-Unduh dataset dari Kaggle ([klasifikasi](https://www.kaggle.com/t/c3826d3b82944c7f9d54f2effbe5a8de) dan [regresi](https://www.kaggle.com/t/873ab2297df6486b9ed2fa40d7c8f293)), lalu taruh di `data/raw/`.
+Unduh dataset dari Kaggle ([klasifikasi](https://www.kaggle.com/t/c3826d3b82944c7f9d54f2effbe5a8de) dan [regresi](https://www.kaggle.com/t/873ab2297df6486b9ed2fa40d7c8f293)), lalu taruh `train.csv`, `test.csv`, dan `sample_submission.csv` di:
+
+```
+data/raw/phishing/
+data/raw/bola/
+```
 
 ## Cara menjalankan
 
-1. Buka notebook di `src/notebooks/`.
-2. Jalankan semua sel dari atas sampai bawah.
-3. Hasil tersimpan di `output/`.
+Buka `src/notebooks/notebook.ipynb`, lalu jalankan semua sel dari atas sampai bawah. Model tersimpan di `output/models/`, file submisi di `output/submission/` (`final_phishing.csv` dan `final_bola.csv`), dan gambar di `output/figures/`.
 
-(Isi langkah yang lebih rinci setelah kode selesai.)
+Notebook yang sama juga bisa dijalankan di Kaggle: tambahkan folder `src` sebagai Kaggle Dataset dan kedua data kompetisi sebagai input. Hasilnya tersimpan di `/kaggle/working/`.
+
+Unit test:
+
+```bash
+pip install pytest
+python -m pytest src/tests
+```
 
 ## Pembagian tugas
 
 | Anggota | NIM | Tugas |
 |---|---|---|
-| (isi) | (isi) | (isi) |
-| (isi) | (isi) | (isi) |
-| (isi) | (isi) | (isi) |
-| (isi) | (isi) | (isi) |
-| (isi) | (isi) | (isi) |
-
-## Pengumpulan
-
-- Nama repository yang diminta: `IF3070_GXX_NamaKelompok`.
-- Ubah repository menjadi public sebelum mengumpulkan.
-- Buat release dengan tag `vX.Y` sebelum batas waktu, Kamis, 3 Desember 2026 pukul 22.22 WIB.
+| Muhammad Rafi' Abdurrahman | 18224004 | Inisialisasi repository, Decision Tree Learning (CART) untuk klasifikasi dan regresi, bonus visualisasi percabangan DTL |
+| M.B. Adyanti Narandita | 18224026 | Naive Bayes dan pembanding scikit-learn, penggabungan notebook final |
+| Derren Christopher Boenardi | 18224040 | Logistic Regression (batch, stochastic, mini-batch GD, regularisasi L1, L2, Elastic Net), feature expansion, finalisasi notebook |
+| Rafeyfa Dea Putri Ramadhani | 18224044 | Data cleaning dan preprocessing kedua dataset |
+| Rachel Elnora Manuelle S. | 18224125 | Linear Regression (gradient descent, regularisasi L1 dan L2, percepatan Nesterov) dan pembanding scikit-learn |
