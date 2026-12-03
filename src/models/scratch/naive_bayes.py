@@ -15,6 +15,10 @@ import numpy as np
 
 class NaiveBayes:
     def __init__(self, alpha = 1.0, n_bins= 10, max_categories=20):
+        #inisialisasi untuk menghitung probabilitas pada data
+        #max_categories: berfungsi untuk menentukan apakah suatu fitur kontinu atau kategori. Nilai 20 digunakan berdasarkan benchmark jumlah nilai untik pada data
+        #n_bins: banyaknya potongan pada sebuah fitur yang bernilai kontinu
+        #alpha: laplace smoothing untuk mencegah probabilitas bernilai 0
         if alpha <= 0:
             raise ValueError('alpha harus positif')
         if n_bins < 1 or max_categories < 1:
@@ -25,33 +29,33 @@ class NaiveBayes:
 
     def fit(self, X, y):
         # hitung prior tiap kelas, terus tabel P(nilai | kelas) per fitur (disimpen dalam bentuk log)
-        X = self._check_X(X)
-        y = np.asarray(y).ravel()
-        if len(X) != len(y):
+        X = self._check_X(X) #X ini merupakan tabel fitur (matriks 2 dimensi) (baris= data, kolom= fitur)
+        y = np.asarray(y).ravel() #y ini nilai vektor yang menunjukkan target
+        if len(X) != len(y): #setiap X harus memiliki tepat satu y
             raise ValueError('Jumlah baris X dan panjang y harus sama')
 
-        self.classes_ = np.unique(y)
-        n_kelas, n_fitur = len(self.classes_), X.shape[1]
-        y_idx = np.searchsorted(self.classes_, y)
+        self.classes_ = np.unique(y) #mengambil nilai di y
+        n_kelas, n_fitur = len(self.classes_), X.shape[1] #n_kelas ini isi jumlah kelas (target), n_fitur: jumlah kolom X
+        y_idx = np.searchsorted(self.classes_, y) #mencari posisi dimana nilai sudah tersimpan di daftar yang terurut
         jumlah_kelas = np.bincount(y_idx, minlength = n_kelas).astype(float)
         self.log_prior_ = np.log(jumlah_kelas/len(X))
         self.feature_spec_ = []
         self.log_likelihood_ = []
 
         for i in range (n_fitur):
-            kolom = X[:, i]
-            ada = ~np.isnan(kolom)
-            nilai_unik = np.unique(kolom[ada])
+            kolom = X[:, i] #mengambil kolom ke-i dari semua baris
+            ada = ~np.isnan(kolom) #tanda ~ membalik true dan false (np.isnan memberi true untuk nilai yang NaN) 
+            nilai_unik = np.unique(kolom[ada]) #mengambil nilai yang tidak kosong aja san unik akan mengambil nilai-nilai yang beda
 
             # nilai unik sedikit dianggep diskrit, selebihnya dibagi bin kuantil
-            if len(nilai_unik) <= self.max_categories:
+            if len(nilai_unik) <= self.max_categories: #kalo nilai uniknya < dari max categories yang udah di set berarti dia masuk ke tipe kategori dan daftar nilainya dicatat
                 spec = {'tipe' : 'diskrit', 'nilai' : nilai_unik.tolist()}
-            else:
+            else: #kalo ga dia mengajtifkan bin, jadi nanti bakal ada pengelompokan nilai di fitur ini
                 kuantil = np.linspace (0, 1, self.n_bins + 1)[1: -1]
                 batas = np.unique(np.quantile(kolom[ada], kuantil))
                 spec = {'tipe' : 'bin', 'batas': batas.tolist()}
 
-            kat = self._ke_kategori(kolom, spec) 
+            kat = self._ke_kategori(kolom, spec) #nomor kategori untuk setiap baris, mengelompokkan nilai pada fitur
             n_kat = self._jumlah_kategori(spec)
 
             # kolom terakhir buat nilai yang gak pernah keliatan pas training
