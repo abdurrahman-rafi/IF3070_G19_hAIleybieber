@@ -158,6 +158,38 @@ class HeightFiller:
         return X
 
 
+class BeratFiller:
+    # berat kosong ditebak dari tinggi pakai regresi garis lurus dari train (korelasinya 0.73)
+    # korelasinya di bawah 0.8 jadi gak kepilih RegressionImputer, tapi tetep jauh lebih masuk akal dari median
+    def fit(self, X, y=None):
+        ok = X['tinggi_cm'].notna() & X['berat_kg'].notna()
+        self.slope_, self.intercept_ = np.polyfit(X.loc[ok, 'tinggi_cm'], X.loc[ok, 'berat_kg'], 1)
+        self.catatan_ = f'berat = {self.slope_:.3f} x tinggi + {self.intercept_:.1f}'
+        return self
+
+    def transform(self, X):
+        X = X.copy()
+        isi = X['berat_kg'].isna() & X['tinggi_cm'].notna()
+        X.loc[isi, 'berat_kg'] = self.slope_ * X.loc[isi, 'tinggi_cm'] + self.intercept_
+        return X
+
+
+class TanpaKlubFiller:
+    # pemain tanpa klub (penanda tanpa_klub) gak punya liga sama gaji, jadi jangan diisi median
+    # (sebelumnya level_liga keisi 1 = liga teratas, gaji keisi gaji median)
+    # level_liga = 0 artinya "gak ada liga", gaji = 0 (udah di skala log, log1p(0) = 0)
+    # bedanya sama pemain biasa tetep ketangkep sama kolom tanpa_klub
+    def fit(self, X, y=None):
+        return self
+
+    def transform(self, X):
+        X = X.copy()
+        tk = X['tanpa_klub'] == 1
+        X.loc[tk, 'level_liga'] = 0.0
+        X.loc[tk, 'gaji'] = 0.0
+        return X
+
+
 # 2b. perbaikan error
 
 class CategoricalCleaner:
@@ -252,11 +284,13 @@ class OutlierHandler:
 
 class Discretizer:
     # angka dipotong jadi kategori pakai batas yang udah ditentuin
-    def __init__(self, col, bins, labels, new_col):
+    # unknown_label: nilai kosong dikasih kategori sendiri (misal 'tidak_diketahui'), bukan ikut kategori lain
+    def __init__(self, col, bins, labels, new_col, unknown_label=None):
         self.col = col
         self.bins = bins
         self.labels = labels
         self.new_col = new_col
+        self.unknown_label = unknown_label
 
     def fit(self, X, y=None):
         return self
@@ -264,6 +298,22 @@ class Discretizer:
     def transform(self, X):
         X = X.copy()
         X[self.new_col] = pd.cut(X[self.col], self.bins, labels=self.labels, right=False).astype(object)
+        if self.unknown_label is not None:
+            X[self.new_col] = X[self.new_col].fillna(self.unknown_label)
+        return X
+
+
+class UrlLengthFixer:
+    # panjang_url gak mungkin lebih pendek dari panjang_hostname (hostname itu bagian dari url)
+    # dipasang setelah imputasi, soalnya median panjang_url (47) bisa lebih kecil dari hostname yang panjang
+    def fit(self, X, y=None):
+        return self
+
+    def transform(self, X):
+        X = X.copy()
+        kurang = X['panjang_url'] < X['panjang_hostname']
+        self.catatan_ = f'{int(kurang.sum())} baris panjang_url dinaikin ke panjang_hostname'
+        X.loc[kurang, 'panjang_url'] = X.loc[kurang, 'panjang_hostname']
         return X
 
 
@@ -523,16 +573,20 @@ class PhishingPreparation(DataPreparation):
             ('2b', 'sentinel -1, rasio dan persen di luar rentang', DataErrorFixer(sentinel_cols, ratio_cols,
                                                                                   percent_cols)),
             ('2b', 'kolom hitungan gak boleh negatif', NonNegative()),
+            # diskretisasi SEBELUM imputasi: usia_domain -1 (15% data) udah jadi NaN di sini, jadi dapet kategori
+            # sendiri 'tidak_diketahui' dan gak ikut keisi median (~14 tahun) terus nyasar ke kategori '>3thn'
+            ('3a', 'diskretisasi usia domain', Discretizer('usia_domain', [-np.inf, 30, 180, 365, 1095, np.inf],
+                                                           ['<1bln', '1-6bln', '6-12bln', '1-3thn', '>3thn'],
+                                                           'kategori_usia_domain', unknown_label='tidak_diketahui')),
             ('2a', 'penanda missing', MissingFlagger(0.05)),
             ('2a', 'imputasi regresi', RegressionImputer()),
             ('2a', 'imputasi median', MedianImputer()),
+            ('2b', 'panjang_url minimal sepanjang hostname', UrlLengthFixer()),
             ('2c', 'outlier', OutlierHandler(0.01, 0.99, method=self.outlier)),
             ('3a', 'attribute construction + agregasi', AttributeConstructor()),
-            ('3a', 'diskretisasi usia domain', Discretizer('usia_domain', [-np.inf, 30, 180, 365, 1095, np.inf],
-                                                           ['<1bln', '1-6bln', '6-12bln', '1-3thn', '>3thn'],
-                                                           'kategori_usia_domain')),
-            ('3b', 'ordinal encoding kategori usia domain',
-             Encoder(ordinal={'kategori_usia_domain': ['<1bln', '1-6bln', '6-12bln', '1-3thn', '>3thn']})),
+            # one hot, bukan ordinal: % phishing per kategori gak berurutan (<1bln 87%, 1-3thn 93%, >3thn 43%,
+            # tidak diketahui 55%), jadi gak bisa diwakili satu angka berurutan
+            ('3b', 'one hot kategori usia domain', Encoder(onehot={'kategori_usia_domain': 'usia_domain'})),
             ('3a', 'log1p kolom yang miring (smoothing)', Log1pTransformer()),
             ('1b', 'buang kolom konstan', VarianceFilter()),
             ('1b', 'seleksi fitur (korelasi kembar + mutual information)',
@@ -565,8 +619,10 @@ class BolaPreparation(DataPreparation):
             ('2a', 'penanda missing', MissingFlagger(0.05)),
             ('2a', 'tebak posisi dari pola atribut', PositionImputer(SKILL + KIPER)),
             ('2a', 'tinggi_cm <-> kelas_tinggi saling ngisi', HeightFiller()),
+            ('2a', 'berat dari tinggi', BeratFiller()),
             ('2a', 'imputasi regresi', RegressionImputer()),
             ('2a', 'imputasi median', MedianImputer()),
+            ('2a', 'liga sama gaji pemain tanpa klub', TanpaKlubFiller()),
             ('2a', 'imputasi modus kategori', ModeImputer()),
             ('2c', 'outlier kolom meta', OutlierHandler(0.005, 0.995, cols=META, method=self.outlier)),
             ('4a', 'join tabel lini posisi', LiniJoiner()),
@@ -579,7 +635,9 @@ class BolaPreparation(DataPreparation):
                 biner={'kaki_dominan': ('kaki_kiri', 'Kiri')})),
         ]
         if self.interaksi:
-            steps.append(('3a', 'interaksi atribut x posisi', PositionInteraction()))
+            # atribut kiper cuma dikaliin sama posisi Kiper: buat non-kiper atribut kiper gak bermakna
+            # (rata-rata 10 vs 64), interaksinya cuma noise yang jadi gede banget pas distandardisasi
+            steps.append(('3a', 'interaksi atribut x posisi', PositionInteraction(kiper_cuma_kiper=True)))
         steps.append(('1b', 'buang kolom konstan', VarianceFilter()))
         if self.corr_threshold is not None:
             steps.append(('1b', 'seleksi fitur (buang fitur kembar)',
