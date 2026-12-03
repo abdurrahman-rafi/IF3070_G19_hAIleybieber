@@ -1,3 +1,0 @@
-"""
-Uji kelas KNN.
-"""
