@@ -4,7 +4,6 @@
 TARGET = 'target'
 ID = 'id'
 
-
 def seleksi_record(df, klasifikasi=True, max_missing=0.5, sample_frac=None, seed=42):
     # buang baris yang targetnya kosong, fiturnya kosong lebih dari max_missing, atau rating di luar 1 sampai 99
     n0 = len(df)

@@ -511,7 +511,6 @@ class DataPreparation:
         return X, self.y_train_
 
     def checklist(self, tampilkan=True):
-        # ✅ udah, ☑️ udah dicek tapi gak ada yang diubah, ❌ belum
         rows = []
         for kode, tahap, langkah in LANGKAH:
             isi = self.laporan_.get(kode, [])
@@ -525,8 +524,8 @@ class DataPreparation:
                 print(f"{r['status']}  {r['kode']} {r['tahap']} - {r['langkah']}")
                 print(f"      {r['keterangan']}")
             belum = tabel[tabel.status == '❌']
-            print('\nSemua langkah udah dikerjain' if belum.empty
-                  else f"\nMasih ada yang belum: {', '.join(belum.kode)}")
+            print('\nSemua langkah sudah dikerjakan' if belum.empty
+                  else f"\nMasih ada yang belum dikerjakan: {', '.join(belum.kode)}")
         return tabel
 
 
